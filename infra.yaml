@@ -1,0 +1,88 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Infraestructura para notificaciones de solicitudes (SQS -> Lambda -> SNS)"
+
+Resources:
+  # Cola SQS estándar
+  SolicitudQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: solicitud-notificaciones
+
+  # SNS Topic
+  NotificacionTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: notificaciones-solicitudes
+
+  # Rol para Lambda
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LambdaNotificationRole
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - arn:aws:iam::aws:policy/AmazonSNSFullAccess
+        - arn:aws:iam::aws:policy/AmazonSQSFullAccess
+
+  # Lambda
+  NotificacionLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: NotificacionLambda
+      Runtime: python3.12
+      Handler: index.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Code:
+        ZipFile: !Sub |
+          import json
+          import boto3
+
+          sns = boto3.client('sns')
+
+          def lambda_handler(event, context):
+              print("Event:", event)
+              for record in event['Records']:
+                  message = record['body']
+                  sns.publish(
+                      TopicArn="${NotificacionTopic}",
+                      Message=message,
+                      Subject="Decisión sobre tu solicitud"
+                  )
+              return {"status": "ok"}
+
+  # Permiso para que SQS invoque a Lambda
+  LambdaSQSPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref NotificacionLambda
+      Action: lambda:InvokeFunction
+      Principal: sqs.amazonaws.com
+      SourceArn: !GetAtt SolicitudQueue.Arn
+
+  # Event Source Mapping (conexión SQS -> Lambda)
+  SQSToLambdaEventSource:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt SolicitudQueue.Arn
+      FunctionName: !Ref NotificacionLambda
+      BatchSize: 1
+      Enabled: true
+
+Outputs:
+  QueueUrl:
+    Description: "URL de la cola SQS"
+    Value: !Ref SolicitudQueue
+  TopicArn:
+    Description: "ARN del SNS Topic"
+    Value: !Ref NotificacionTopic
+  LambdaName:
+    Description: "Nombre de la Lambda"
+    Value: !Ref NotificacionLambda
+

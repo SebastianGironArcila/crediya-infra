@@ -1,0 +1,43 @@
+services:
+  postgres-db:
+    image: postgres:15
+    container_name: postgres-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: crediya
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+
+  authentication:
+    build:
+      context: ./autenticacion-usuarios
+      dockerfile: deployment/Dockerfile
+    container_name: authentication
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+    depends_on:
+      - postgres-db
+    ports:
+      - "8081:8081"
+    restart: always
+
+  loanapplication:
+    build:
+      context: ./solicitudes
+      dockerfile: deployment/Dockerfile
+    container_name: loanapplication
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+    depends_on:
+      - postgres-db
+      - authentication
+    ports:
+      - "8080:8080"
+    restart: always
+    
+volumes:
+  postgres_data:
