@@ -1,0 +1,11 @@
+{
+  "name": "debt-capacity-lambda",
+  "version": "1.0.0",
+  "description": "Lambda para validar la capacidad de endeudamiento",
+  "main": "index.js",
+  "dependencies": {
+    "pg": "^8.12.1",
+    "@aws-sdk/client-sqs": "^3.540.0",
+    "@aws-sdk/client-secrets-manager": "^3.540.0"
+  }
+}
